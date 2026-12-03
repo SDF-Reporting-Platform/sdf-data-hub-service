@@ -15,13 +15,13 @@ Docker image. Ports and names are proposals; keep them in step with each repo's 
 | 5 | `sdf-finance-service` | 3004 | `sdf_finance` | `/finance/*` | Project codes, budgets per fiscal year, spending, funding contributions. The authority for money. |
 | 6 | `sdf-outreach-service` | 3005 | `sdf_outreach` | `/outreach/*` | Outreach activities, social-platform figures |
 | 7 | `sdf-achievement-service` | 3006 | `sdf_achievement` | `/achievements/*` | Achievement stories, outcomes, draft / approve / publish workflow |
-| 8 | `sdf-reporting-service` | 3007 | `sdf_reporting` | `/reports/*` (read-only) | Event log, report tables, imported historical figures, reconciliation runs |
+| 8 | `sdf-data-hub-service` | 3007 | `sdf_data_hub` | `/reports/*` (read-only) | Event log, report tables, imported historical figures, reconciliation runs |
 | 9 | `sdf-ticket-service` | 3008 | `sdf_ticket` | `/tickets/*` | Support tickets, assignment, comments, status |
 | 10 | `sdf-notification-service` | 3009 | `sdf_notification` | — private | Templates, preferences, delivery attempts, retries (email, SMS, in-app) |
 | 11 | `sdf-audit-service` | 3010 | `sdf_audit` | — private (search through `/admin/audit` with a privileged role) | Append-only audit records |
 | 12 | `sdf-cron-service` | 3011 | `sdf_cron` | — private | Schedules and job-run history. **No business rules**: it only says "job X is due". |
 
-Plus `app.client/dashboard` (React web app) and the phone app — clients, not services.
+Plus `app.client/data-hub` (React web app) and the phone app — clients, not services.
 
 ## How to tell which service owns something
 
@@ -29,7 +29,7 @@ Plus `app.client/dashboard` (React web app) and the phone app — clients, not s
 2. If two services need to **write** the same record, the split is wrong — move the record.
 3. If a service needs another's data on every request, keep a **local copy** fed by events
    (e.g. Training keeps a copy of approved courses from `provider.course.changed`), not a live call.
-4. Reports never read business services. They are built only from events by `sdf-reporting-service`.
+4. Reports never read business services. They are built only from events by `sdf-data-hub-service`.
 5. People and permissions live in `sdf-user-service`; passwords live in the identity provider — nowhere else.
 
 ## How services talk
@@ -50,7 +50,7 @@ flowchart LR
   Broker{{"<b>RabbitMQ</b> · private<br/>exchange sdf.events<br/>one queue per consumer<br/>+ dead-letter queue"}}
   subgraph Consumers
     direction TB
-    R[sdf-reporting-service]
+    R[sdf-data-hub-service]
     N[sdf-notification-service]
     AU[sdf-audit-service]
     G[sdf-gateway-service]
@@ -64,7 +64,7 @@ flowchart LR
 **Events (default).** Each service saves its change and an outbox row in one transaction; its
 publisher sends committed rows to RabbitMQ (topic exchange `sdf.events`, routing key = event
 type). Each consumer has its **own queue**, handles every event idempotently and sends failures
-to a dead-letter queue for replay. Format: [03 Reporting data](03-reporting-data.md#events).
+to a dead-letter queue for replay. Format: [03 Data Hub data](03-reporting-data.md#events).
 
 **Internal API calls (only when an answer is needed now).** Service to service on private DNS
 (`<name>.svc.sdf.internal`), under `/internal/*`, with a **client-credentials token** for the
@@ -75,21 +75,21 @@ another must not call a third. Timeouts and a clear error if the other service i
 
 ## Event catalog
 
-| Event (routing key) | Producer | Consumers | Reporting table |
+| Event (routing key) | Producer | Consumers | Data Hub table |
 |---|---|---|---|
 | `user.roles.changed` | user | gateway (end sessions on removal) | — |
 | `user.disabled` | user | gateway (end all sessions) | — |
-| `training.enrollment.changed` | training | reporting | `training_participation` |
-| `provider.changed` | provider | reporting, training (local copy) | `provider_snapshot` |
+| `training.enrollment.changed` | training | data hub | `training_participation` |
+| `provider.changed` | provider | data hub, training (local copy) | `provider_snapshot` |
 | `provider.course.changed` | provider | training (local copy) | — |
-| `finance.contribution.recorded` (incl. reversals) | finance | reporting | `cost_share` |
-| `finance.budget.month-closed` | finance | reporting | `project_budget_monthly` |
-| `outreach.activity.month-closed` | outreach | reporting | `outreach_monthly` |
-| `outreach.social.captured` | outreach | reporting | `social_snapshot` |
-| `achievement.changed` (incl. published) | achievement | reporting, notification | `achievement` |
+| `finance.contribution.recorded` (incl. reversals) | finance | data hub | `cost_share` |
+| `finance.budget.month-closed` | finance | data hub | `project_budget_monthly` |
+| `outreach.activity.month-closed` | outreach | data hub | `outreach_monthly` |
+| `outreach.social.captured` | outreach | data hub | `social_snapshot` |
+| `achievement.changed` (incl. published) | achievement | data hub, notification | `achievement` |
 | `ticket.changed` (created, assigned, closed) | ticket | notification | — |
 | `notification.delivery.changed` | notification | the service that asked (by `requestedBy`) | — |
-| `cron.job.due` | cron | the service named in the job (e.g. finance month close, reporting reconciliation) | — |
+| `cron.job.due` | cron | the service named in the job (e.g. finance month close, Data Hub reconciliation) | — |
 | `audit.entry` | **every** service, for privileged actions and access denials | audit | — |
 
 New event → add it here, add its JSON Schema to the producer's `docs/events/`, and bump
@@ -124,4 +124,4 @@ its own, or its data has different security rules. Then:
 2. Create the repo from the shape above; give it its own database, login, secrets and port.
 3. Move the data with a reviewed migration; the old owner stops writing on the same release.
 4. Add its routes to the gateway and its queues to RabbitMQ.
-5. Update [02 Architecture](02-architecture.md) and the diagrams in [01](01-cto-demo.md).
+5. Update [02 Architecture](02-architecture.md) and the diagrams in [Solution Architecture](solution-architecture.md).

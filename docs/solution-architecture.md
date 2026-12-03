@@ -1,4 +1,4 @@
-# 1. CTO demo: one set of numbers SDF can trust
+# 1. Solution Architecture: one set of numbers SDF can trust
 
 **Status: proposal for approval.** Nothing here is deployed yet. Hostnames and service names are examples.
 
@@ -9,8 +9,8 @@ budgets, outreach, achievements — are put together by hand from different plac
 question can get two answers, and nobody can easily show where a number came from.
 
 **The proposal.** Each team keeps owning its own data. Every time it saves a change, it also
-records a small **event** in the same step. A separate **Reporting** service collects those
-events and builds the report tables. Dashboards read only from Reporting.
+records a small **event** in the same step. The **Data Hub** collects those
+events and builds the report tables. The Data Hub web app reads approved reports from this service.
 
 **What SDF gets.**
 
@@ -34,7 +34,7 @@ flowchart TB
 
   subgraph L1["1 · Clients"]
     direction LR
-    Web["<b>app.client/dashboard</b><br/>web · React"]
+    Web["<b>app.client/data-hub</b><br/>web · React"]
     Phone["<b>Phone app</b><br/>Android · iOS"]
   end
 
@@ -63,10 +63,10 @@ flowchart TB
 
   MQ{{"<b>4 · RabbitMQ</b> · private<br/>events: change saved → event sent"}}
 
-  subgraph L5["5 · Reporting — read-only copy"]
+  subgraph L5["5 · Data Hub — read-only copy"]
     direction LR
-    R["<b>sdf-reporting-service</b><br/>check · skip duplicates · build<br/>read-only report API"]
-    RDB[("<b>sdf_reporting</b><br/>report tables")]
+    R["<b>sdf-data-hub-service</b><br/>check · skip duplicates · build<br/>read-only Data Hub API"]
+    RDB[("<b>sdf_data_hub</b><br/>report tables")]
   end
 
   subgraph L6["Private helpers — no public address"]
@@ -112,11 +112,11 @@ flowchart TB
 
 | Layer | Folder | What happens |
 |---|---|---|
-| **1 · Clients** | `app.client/dashboard`, phone app | The person signs in with the organization's identity provider and gets a short **JWT access token** plus a **refresh token**. |
+| **1 · Clients** | `app.client/data-hub`, phone app | The person signs in with the organization's identity provider and gets a short **JWT access token** plus a **refresh token**. |
 | **2 · Edge** | `sdf-gateway-service` + Redis | The only public door. It checks the access token, gives a new one through `/auth/refresh` when it expires, slows down abusive callers and sends each call to the right service. Redis is its fast memory — counters, sessions, revoked tokens — never business data. |
 | **3 · Business services** | `sdf-user-service`, `sdf-training-service`, `sdf-provider-service`, `sdf-finance-service`, `sdf-outreach-service`, `sdf-achievement-service`, `sdf-ticket-service` | The owning service checks the person's permission and program scope, then does the work — e.g. Training enrolls a trainee. It saves the record **and** an "enrollment changed" event in one step, in **its own** database: if the save fails there is no event; if it succeeds the event cannot be lost. |
 | **4 · Events** | RabbitMQ | Carries each saved event to every service that needs it. If it is down, events wait safely in the outbox. |
-| **5 · Reporting** | `sdf-reporting-service` | Checks each event, skips duplicates and updates the report tables. Dashboards read only here — a heavy report can never slow daily work. Reports trail the source by a short, agreed delay. |
+| **5 · Data Hub** | `sdf-data-hub-service` | Checks each event, skips duplicates and updates the report tables. The Data Hub web app reads only here — a heavy report can never slow daily work. Reports trail the source by a short, agreed delay. |
 | **Private helpers** | `sdf-notification-service`, `sdf-audit-service`, `sdf-cron-service` | Send messages, keep the audit log, and say when scheduled jobs are due. No public address. |
 
 No service reads another service's database. Thick arrows are user calls; thin arrows are
@@ -141,10 +141,10 @@ Detail: [04 Security and access](04-security-and-access.md).
 
 | # | Show | Point to make |
 |---|---|---|
-| 1 | Sign in on a laptop and a phone; open the dashboard | One sign-in, any device |
+| 1 | Sign in on a laptop and a phone; open the Data Hub | One sign-in, any device |
 | 2 | Program Manager account: open P-100, then try P-200 | Access is enforced by the server, per program |
 | 3 | Add a demo enrollment in Training | The record and its event are saved together |
-| 4 | Watch the dashboard update | Reporting is fed by events, never by reading Training's database |
+| 4 | Watch the Data Hub update | It is fed by events, never by reading Training's database |
 | 5 | Filter by month and program; open the KPI definition | Every number has a written rule and matches its source |
 | 6 | Health page, event delay, logs, last backup, DEV → UAT → PROD | It can be run, watched and restored |
 
@@ -157,7 +157,7 @@ If steps 3–6 are not built yet, present them as the **planned** flow and say s
 | 1 | Who owns each data area and each KPI | Name one data owner per area | Business owners |
 | 2 | Microservices: the 12 services and who owns each | **Approve the service list** ([09](09-service-catalog.md)); build them in the order of the delivery plan below | CTO, tech lead |
 | 3 | Identity provider, role names, who approves access | Use the organization's existing sign-in (OIDC) | CTO, business owners |
-| 4 | Domain and public routes | Two public names: `app.` for the dashboard, `api.` for all APIs | CTO, DevOps |
+| 4 | Domain and public routes | Two public names: `app.` for the Data Hub, `api.` for all APIs | CTO, DevOps |
 | 5 | Report freshness, uptime, backup retention, recovery time | Agree numbers before UAT | CTO, business owners |
 | 6 | KPI rules: enrollments vs people, female %, cancellations, fiscal year, time zone, currency | Agree before building each KPI | Business owner, data owner |
 | 7 | Which 2018–2026 historical figures are verified, cumulative or PDF-only | Keep PDF figures separate from live data | Data owner |
@@ -167,7 +167,7 @@ If steps 3–6 are not built yet, present them as the **planned** flow and say s
 | Phase | What we deliver | Finished when |
 |---|---|---|
 | 1. Foundation | Repo template, `sdf-gateway-service` + Redis, `sdf-user-service` (roles, scopes), access + refresh tokens, PostgreSQL, RabbitMQ, CI, DEV environment | A signed-in user calls one API on DEV and sees only their scope |
-| 2. Reporting pilot | `sdf-training-service` → RabbitMQ → `sdf-reporting-service` → **one** dashboard KPI, with access rules | That KPI matches Training's own total for one month |
+| 2. Data Hub pilot | `sdf-training-service` → RabbitMQ → `sdf-data-hub-service` → **one** KPI in the Data Hub, with access rules | That KPI matches Training's own total for one month |
 | 3. Production ready | UAT with real-like data, backups and a restore drill, monitoring, release approvals | UAT signed off; restore rehearsed |
 | 4. Grow | Provider, finance, outreach, achievement, ticket, notification, audit and cron services; more KPIs | Each has an owner, a catalog row, events and alerts |
 

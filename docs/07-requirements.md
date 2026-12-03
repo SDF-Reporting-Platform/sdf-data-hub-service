@@ -45,10 +45,10 @@ Approvals and links (BR, TR, Issue, PR, tests, release):
 ## Worked example: monthly trainees
 
 **BR-TRAIN-01** — Program managers need trusted monthly participation figures by period,
-program and gender to monitor participation and prepare the monthly dashboard.
+program and gender to monitor participation and prepare the monthly report in the Data Hub.
 
 **US-TRAIN-01** — As a Program Manager for a program, I want its monthly trainee figures so
-that I can monitor participation and prepare the dashboard.
+that I can monitor participation and prepare the Data Hub report.
 
 **Agreed rules (example — replace with SDF's decision):** count distinct people by
 `reporting_person_key` in the period; include enrolled and completed; exclude cancelled and
@@ -90,7 +90,7 @@ Scenario: No report permission
 | TR | Requirement | AC |
 |---|---|---|
 | `TR-TRAIN-DATA` | Training sends versioned enrollment events with a pseudonymous key and approved fields only; never names or contacts | 01A, 01B |
-| `TR-TRAIN-PROJ` | Reporting de-duplicates events, keeps one current row per enrollment, applies the time zone / status rules, supports reconciliation | 01A, 01B |
+| `TR-TRAIN-PROJ` | Data Hub de-duplicates events, keeps one current row per enrollment, applies the time zone / status rules, supports reconciliation | 01A, 01B |
 | `TR-TRAIN-API` | Read-only `GET /v1/reports/trainees?period=2026-10&programId=P-100`, filtered by the caller's program scope | 01A, 01C |
 | `TR-TRAIN-AUTH` | Sign-in and `reports.trainees.read` required; role and scope checked on every request; deny by default; denials audited without personal data | 01C, 01D |
 | `TR-TRAIN-OPS` | Measure freshness, API latency / errors and consumer failures; define retries, alerts and recovery | operational ACs in the Issue |
@@ -103,4 +103,4 @@ there are no default numbers.
 
 Record who approved it, when it starts, whether old reports are restated, and how old and new
 numbers will be explained. Keep IDs stable (`BR-TRAIN-01`, `TR-TRAIN-01`) so code, database
-and dashboard keep the same meaning.
+and the Data Hub implementation keep the same meaning.

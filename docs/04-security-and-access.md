@@ -24,7 +24,7 @@ gives no repo or deploy rights (see [05 Git and releases](05-git-and-releases.md
 - Put the scope in the database query itself (`WHERE program_code = ANY(:scopes)`). A filter in
   the UI is not security. Do not reveal whether out-of-scope records exist.
 - `401` = no or bad sign-in. `403` = signed in but no permission or out of scope.
-- Reporting returns approved aggregates only — never trainee names or contact details.
+- The Data Hub returns approved aggregates only — never trainee names or contact details.
 - Log access denials and privileged changes, without personal data.
 - Separate logins for people, services, migrations and deployments. No shared superuser.
 - Do not build password handling; use the organization's identity provider.
@@ -92,9 +92,9 @@ sequenceDiagram
 
 | Role | Can | Cannot |
 |---|---|---|
-| **Executive Viewer** | Read the approved organization-wide dashboard and published reports | Edit anything; see trainee-level data |
+| **Executive Viewer** | Read approved organization-wide data in the Data Hub and published reports | Edit anything; see trainee-level data |
 | **Program Manager** | Read metrics, training activity, provider performance, achievements for assigned programs | Other programs; finance edits; identity records |
-| **Finance Analyst** | Read budget, spending and cost-share reports for assigned projects | Change finance records through Reporting (fixes are made in Finance) |
+| **Finance Analyst** | Read budget, spending and cost-share reports for assigned projects | Change finance records through the Data Hub (fixes are made in Finance) |
 | **Data Steward** | Review data-quality issues, reconciliation results, import status; start a reconciliation run | Edit report rows or source records directly |
 | **Content Editor** / **Publisher** | Draft and edit achievements / approve and publish them | An editor cannot publish if approval separation is required |
 | **QA Tester** | Read test reports in DEV / UAT | Any PROD access by default |
@@ -110,7 +110,7 @@ sequenceDiagram
 | Data Steward | `reports.data-quality.read`, `reports.reconciliation.run` | `GET /v1/admin/data-quality`, `POST /v1/admin/reconciliation-runs` | Assigned data areas |
 | Content Editor / Publisher | `achievements.write`, `achievements.publish` | `POST /v1/achievements`, `POST /v1/achievements/:id/publish` | Assigned programs |
 | App Administrator | `users.roles.manage` | `GET/POST /v1/users/:id/roles` (`sdf-user-service`) | Role assignment only |
-| Reporting worker (service, not a person) | `reporting.events.consume` | Internal consumer, no HTTP route | Private network, own credentials, no dashboard sign-in |
+| Data Hub worker (service, not a person) | `reporting.events.consume` | Internal consumer, no HTTP route | Private network, own credentials, no Data Hub sign-in |
 
 Write each route's rule in its OpenAPI description, like this:
 

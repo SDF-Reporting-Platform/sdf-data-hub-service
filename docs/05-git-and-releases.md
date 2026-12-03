@@ -14,7 +14,7 @@ production is watched and backed up. Same conventions as the Jalat services.
 | `hotfix/<name>` | the PROD tag | `main`, then back to `development` | UAT smoke check, then PROD | On-call developer |
 
 - Branch types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`.
-- Commits follow Conventional Commits: `feat(reporting): add trainee KPI`.
+- Commits follow Conventional Commits: `feat(data-hub): add trainee KPI`.
 - Every PR links its Issue and has three parts: **What**, **Before deploying** (SQL, settings), **Tests**.
 - Fixes made on a release branch also go back to `development`.
 
@@ -87,7 +87,7 @@ check before relying on them.
 
 **During**
 - [ ] Run migrations, then deploy; watch health checks.
-- [ ] Smoke test: sign in, open the dashboard, check one KPI against its source.
+- [ ] Smoke test: sign in, open the Data Hub, check one KPI against its source.
 
 **After**
 - [ ] Watch errors, latency, event lag and report freshness for the agreed window.
@@ -102,9 +102,9 @@ monitoring and the merge back to `development` and any open release branch.
 report freshness, reconciliation differences, backup success. Logs carry request and event IDs,
 never personal data or secrets.
 
-**Back up:** source databases and the Reporting database, encrypted and off the server, with
-restricted credentials. A disk snapshot alone is not a database backup. Reporting can be
-rebuilt from events only if the sources keep them — otherwise back Reporting up too.
+**Back up:** source databases and the Data Hub database, encrypted and off the server, with
+restricted credentials. A disk snapshot alone is not a database backup. The Data Hub can be
+rebuilt from events only if the sources keep them — otherwise back the Data Hub up too.
 
-**Restore:** set retention and recovery targets (decision 5 in [01](01-cto-demo.md#decisions-needed)),
+**Restore:** set retention and recovery targets (decision 5 in [Solution Architecture](solution-architecture.md#decisions-needed)),
 and rehearse a restore into an isolated environment every quarter.

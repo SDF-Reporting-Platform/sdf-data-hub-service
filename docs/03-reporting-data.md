@@ -1,11 +1,11 @@
-# 3. Reporting data
+# 3. Data Hub data
 
-**Status: proposal.** The Reporting database: what each table holds, how KPIs are counted,
-what events look like and how they are applied. Tables: [`001-reporting-schema.sql`](../app.deploy/sql/001-reporting-schema.sql);
-logins: [`002-reporting-roles.sql`](../app.deploy/sql/002-reporting-roles.sql).
+**Status: proposal.** The Data Hub database: what each table holds, how KPIs are counted,
+what events look like and how they are applied. Tables: [`001-data-hub-schema.sql`](../api.deploy/sql/001-data-hub-schema.sql);
+logins: [`002-data-hub-roles.sql`](../api.deploy/sql/002-data-hub-roles.sql).
 
-Everything here belongs to `sdf-reporting-service` and its database `sdf_reporting`; it is fed
-only by events from RabbitMQ. Reporting holds **copies and calculations only**. The source service stays the truth. Any
+Everything here belongs to `sdf-data-hub-service` and its database `sdf_data_hub`; it is fed
+only by events from RabbitMQ. The Data Hub holds **copies and calculations only**. The source service stays the truth. Any
 report can be rebuilt from dated source facts, written KPI rules and a chosen period.
 
 ## Tables
@@ -117,7 +117,7 @@ Every event uses the same envelope and carries only fields a consumer needs:
 
 1. Check the version and required fields. A bad event is **kept** with its reason and raises
    an alert — never dropped silently. Bad events wait in a dead-letter list for replay.
-2. In **one** Reporting transaction: insert `(source_service, event_id)` into `source_event`;
+2. In **one** Data Hub transaction: insert `(source_service, event_id)` into `source_event`;
    if it already exists, skip — it is a duplicate. Then insert or update the report row.
    If the update fails, the whole transaction rolls back and the event is retried.
 3. Current-state data (enrollment status) is **updated in place** by its source ID; `source_event`
@@ -136,17 +136,17 @@ Every event uses the same envelope and carries only fields a consumer needs:
 
 ## Putting the schema on a database
 
-1. Create the `sdf_reporting` database in the target environment.
+1. Create the `sdf_data_hub` database in the target environment.
 2. Run the files in order from a reviewed migration job — never from a developer PC against UAT or PROD:
 
    ```sh
-   psql "$REPORTING_DATABASE_URL" -v ON_ERROR_STOP=1 -f app.deploy/sql/001-reporting-schema.sql
-   psql "$REPORTING_DATABASE_URL" -v ON_ERROR_STOP=1 -f app.deploy/sql/002-reporting-roles.sql
+   psql "$DATA_HUB_DATABASE_URL" -v ON_ERROR_STOP=1 -f api.deploy/sql/001-data-hub-schema.sql
+   psql "$DATA_HUB_DATABASE_URL" -v ON_ERROR_STOP=1 -f api.deploy/sql/002-data-hub-roles.sql
    ```
 
 3. Create one **login** per program and grant it a group role: the migration job →
-   `reporting_owner`, the worker → `reporting_writer`, the Reporting API → `reporting_reader`.
+   `data_hub_owner`, the worker → `data_hub_writer`, the Data Hub API → `data_hub_reader`.
    Passwords live in the environment's secret store.
-4. Deploy the worker, then the Reporting API behind the gateway.
+4. Deploy the worker, then the Data Hub API behind the gateway.
 5. On DEV: send one test event → one row appears; send it again → nothing changes.
-6. Reconcile one month against the source before turning on the production dashboard.
+6. Reconcile one month against the source before turning on the production Data Hub.

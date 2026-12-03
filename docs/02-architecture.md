@@ -15,7 +15,7 @@ to change its data. The full list — ports, databases, routes, events — is in
 | **Edge** | `sdf-gateway-service` (+ Redis) |
 | **People and access** | `sdf-user-service` |
 | **Business** | `sdf-training-service`, `sdf-provider-service`, `sdf-finance-service`, `sdf-outreach-service`, `sdf-achievement-service`, `sdf-ticket-service` |
-| **Reporting** | `sdf-reporting-service` |
+| **Data Hub** | `sdf-data-hub-service` |
 | **Private helpers** | `sdf-notification-service`, `sdf-audit-service`, `sdf-cron-service` |
 | **Shared infrastructure** | PostgreSQL (one database per service), RabbitMQ (events), Redis (gateway only) |
 
@@ -24,7 +24,7 @@ to change its data. The full list — ports, databases, routes, events — is in
 - A service reads and writes **only its own database**. No shared tables, no cross-database joins.
 - IDs such as `providerId` or `projectCode` travel as plain references, not foreign keys.
 - Need another service's data? Use its events (keep a local copy) or, if the answer is needed
-  now, one call to its `/internal/*` API with a service token. Reporting uses **events only**.
+  now, one call to its `/internal/*` API with a service token. Data Hub uses **events only**.
 - Training never sends trainee names or contact details anywhere; events carry a pseudonymous
   `reportingPersonKey`.
 
@@ -36,7 +36,7 @@ flowchart TB
 
   subgraph Clients
     direction LR
-    Web["app.client/dashboard"]
+    Web["app.client/data-hub"]
     Phone["Phone app"]
   end
 
@@ -60,10 +60,10 @@ flowchart TB
 
   MQ{{"<b>RabbitMQ</b><br/>sdf.events"}}
 
-  subgraph Rep["Reporting — read-only copy"]
+  subgraph Rep["Data Hub — read-only copy"]
     direction LR
-    R["<b>sdf-reporting-service</b><br/>worker · report API"]
-    RDB[("sdf_reporting")]
+    R["<b>sdf-data-hub-service</b><br/>worker · Data Hub API"]
+    RDB[("sdf_data_hub")]
     R --> RDB
   end
 
@@ -104,15 +104,15 @@ Browser or phone → gateway checks the access token, rate limit and route → t
 checks the token again, then the permission and scope → reads or writes **its own** database.
 The gateway holds no business rules and never touches a business database.
 
-### 2. Reporting path
+### 2. Data Hub data flow
 
 1. The service saves its business change **and** an outbox row in one transaction.
 2. Its publisher sends committed outbox rows to RabbitMQ, then marks them sent (retries on failure).
-3. `sdf-reporting-service` takes the event from its own queue, records its ID (duplicates are
+3. `sdf-data-hub-service` takes the event from its own queue, records its ID (duplicates are
    skipped) and updates the report table — all in one transaction.
-4. The report API reads only `sdf_reporting`. Reports trail the source by a short, agreed delay.
+4. The Data Hub API reads only `sdf_data_hub`. Reports trail the source by a short, agreed delay.
 
-Event format and steps: [03 Reporting data](03-reporting-data.md#events). Every event and who
+Event format and steps: [03 Data Hub data](03-reporting-data.md#events). Every event and who
 reads it: [09 Service catalog](09-service-catalog.md#event-catalog).
 
 ## The gateway
@@ -162,7 +162,7 @@ queues are durable; if it is down, events wait in each service's outbox and are 
 
 | Hostname | What | Access |
 |---|---|---|
-| `app.sdf.app` | Dashboard (web UI) | Public HTTPS, sign-in required |
+| `app.sdf.app` | Data Hub (web UI) | Public HTTPS, sign-in required |
 | `api.sdf.app/auth/*`, `/users/*`, `/training/*`, `/providers/*`, `/finance/*`, `/outreach/*`, `/achievements/*`, `/tickets/*`, `/reports/*` | All public APIs, through the gateway | Public HTTPS, token + permission + scope |
 | `dev-app.sdf.app`, `dev-api.sdf.app`, `uat-app.sdf.app`, `uat-api.sdf.app` | DEV and UAT copies | Restricted to the team |
 | `<name>.svc.sdf.internal` (every service, `/internal/*`) | Service-to-service calls | Private DNS only |
@@ -175,7 +175,7 @@ domain and the HTTPS edge is ready.
 
 The same shape as the Jalat workspace: a plain parent folder (not a git repo), one git repo
 per service named `sdf-<name>-service`, client apps under `app.client/`, local infrastructure
-under `app.deploy/`, and tests and the team handbook under `app.test/`. Inside each repo:
+under `api.deploy/`, and tests and the team handbook under `app.test/`. Inside each repo:
 [09 Service catalog](09-service-catalog.md#inside-every-service-repo).
 
 ```
@@ -188,17 +188,21 @@ sdf-apps/                            parent folder, not a git repo
 ├── sdf-finance-service/             3004  budgets, spending, cost share
 ├── sdf-outreach-service/            3005  outreach activities, social figures
 ├── sdf-achievement-service/         3006  achievement stories, publish workflow
-├── sdf-reporting-service/           3007  event worker, report tables, read-only report API
+├── sdf-data-hub-service/            3007  event worker, report tables, read-only Data Hub API
 ├── sdf-ticket-service/              3008  support tickets
 ├── sdf-notification-service/        3009  email / SMS / in-app (private)
 ├── sdf-audit-service/               3010  append-only audit (private)
 ├── sdf-cron-service/                3011  schedules → cron.job.due events (private)
 ├── app.client/
-│   └── dashboard/                   git repo: React + Vite dashboard
-├── app.deploy/                      local only
-│   ├── docker-compose.yml           PostgreSQL, RabbitMQ, Redis
-│   ├── init/                        creates one database + login per service
-│   └── sql/                         reviewed SQL (reporting schema, roles)
+│   └── data-hub/                    git repo: React + Vite web app
+├── api.deploy/                      local deployment files
+│   ├── api/
+│   │   ├── cron-internal/
+│   │   ├── data-hub/
+│   │   ├── notification/
+│   │   ├── ticket/
+│   │   └── user/
+│   └── sql/                         Data Hub schema and role scripts
 └── app.test/                        not a git repo
     ├── docs/                        this handbook
     ├── services/<service>/api/      .http requests per service

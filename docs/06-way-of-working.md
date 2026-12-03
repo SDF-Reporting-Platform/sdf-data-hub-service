@@ -21,7 +21,7 @@ flowchart LR
 | Also | Sprint, Priority, Estimate, Service / area, Release, Assignee, Requirement ID |
 
 Issue types: `Feature`, `Bug`, `Task`, `Spike`. Labels: the service (`training`, `finance`,
-`reporting`, `outreach`, `providers`, `ops`) and the concern (`database`, `security`, `migration`).
+`data-hub`, `outreach`, `providers`, `ops`) and the concern (`database`, `security`, `migration`).
 
 **Ready** — outcome and acceptance criteria are clear; owner, priority and estimate set;
 dependencies known; data owner approvals and UAT users named.
@@ -55,7 +55,7 @@ of command. Acceptance stays with the business.
 | 3 | **Design** | Tech lead, data owner, security as needed | Contract, data model, access rules, migration and rollback plan; a short decision record when boundaries change | Design review passed |
 | 4 | **Build** | Developer | Code, migration, events, logs / metrics, docs on a `<type>/<name>` branch | Linked PR |
 | 5 | **Review + CI** | Reviewer | Approved PR, green checks, no secrets or personal data in code | Merge to `development` |
-| 6 | **DEV** | Team, QA | Health, event flow, duplicate test, dashboard queries checked | No blockers |
+| 6 | **DEV** | Team, QA | Health, event flow, duplicate test, Data Hub queries checked | No blockers |
 | 7 | **UAT** | Release owner, QA, PO | Candidate on UAT, regression, monthly totals reconciled | Signed off; image digest noted |
 | 8 | **PROD** | Release owner, on-call | Tag, same image, migrations, monitoring ([05](05-git-and-releases.md#release-checklist)) | Health and KPI checks pass |
 | 9 | **Run and improve** | Service owners, PO | Incidents and feedback become Issues | Restore drills on schedule |
@@ -63,4 +63,4 @@ of command. Acceptance stays with the business.
 Defects found in UAT go back to the backlog; review comments go back to Build.
 
 **Always, at every step:** link the requirement, design, PR, migration and release so any
-number on the dashboard can be traced to the decision behind it.
+number shown in the Data Hub can be traced to the decision behind it.
